@@ -1,11 +1,10 @@
-
 {
-  "id": "/meengar_DKP2.1/",
-  "name": "DKP Staf · Penilaian & Tugasan",
-  "short_name": "Staf KPI",
-  "description": "Laporan tugasan harian dan penilaian staf",
-  "start_url": "/meengar_DKP2.1/",
-  "scope": "/meengar_DKP2.1/",
+  "id": "dkp-staf-penilaian",
+  "name": "Mee Ngar KPI · Tugasan & Prestasi",
+  "short_name": "MN KPI",
+  "description": "KPI staf: tugasan harian, prestasi dan penilaian",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#14365c",
