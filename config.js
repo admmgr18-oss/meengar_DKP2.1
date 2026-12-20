@@ -2,7 +2,7 @@
    TETAPAN APP – hanya fail ini yang perlu diubah
    ============================================================ */
 // 1) Link Web App Apps Script anda (berakhir dengan /exec)
-self.APP_URL = 'https://script.google.com/macros/s/AKfycbxjl1jC27-EuxDWofC_EvpyPBB6zLxQ3SroapphReZZcMSBmTT_vWPy5zWC_gOC7_ly0A/execI';
+self.APP_URL = 'https://script.google.com/macros/s/AKfycbxjl1jC27-EuxDWofC_EvpyPBB6zLxQ3SroapphReZZcMSBmTT_vWPy5zWC_gOC7_ly0A/exec';
 
 // 2) Firebase (untuk notifikasi telefon). Firebase console → Project settings → General → Your apps → Web app → "Config"
 self.FIREBASE_CONFIG = {
