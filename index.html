@@ -2,23 +2,16 @@
 <html lang="ms">
 <head>
 <meta charset="utf-8">
-<!--
-  ============================================================
-   LANGKAH WAJIB: tampal link Web App Apps Script anda di bawah
-   (link yang berakhir dengan /exec)
-  ============================================================
--->
-<script>
-  const APP_URL = 'https://script.google.com/macros/s/AKfycbxjl1jC27-EuxDWofC_EvpyPBB6zLxQ3SroapphReZZcMSBmTT_vWPy5zWC_gOC7_ly0A/exec';
-</script>
+<!-- Tetapan (link app & Firebase) ada dalam fail config.js -->
+<script src="config.js"></script>
 
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#14365c">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="DKP Penilian Staf">
-<title>DKP Staf</title>
+<meta name="apple-mobile-web-app-title" content="MN KPI">
+<title>Mee Ngar KPI</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -35,16 +28,26 @@
   @keyframes s { to { transform: rotate(360deg); } }
   #splash button { margin-top: 6px; border: 0; background: #f2a33a; color: #14365c; font-weight: 800; font-size: 15px; padding: 12px 22px; border-radius: 12px; display: none; }
   .hide { opacity: 0; pointer-events: none; }
+  #push { position: fixed; left: 12px; right: 12px; bottom: calc(86px + env(safe-area-inset-bottom)); z-index: 5; display: none; align-items: center; gap: 10px;
+    background: #fff; color: #14365c; border-radius: 14px; padding: 12px 12px 12px 14px; box-shadow: 0 8px 30px rgba(0,0,0,.3); font-size: 14px; }
+  #push.show { display: flex; }
+  #push b { display: block; font-size: 14.5px; }
+  #push span { flex: 1; line-height: 1.35; }
+  #push button { border: 0; border-radius: 10px; font-weight: 800; font-size: 14px; padding: 10px 12px; }
+  #pushOn { background: #f2a33a; color: #14365c; }
+  #pushNo { background: #eef1f6; color: #6b7a90; }
 </style>
 </head>
 <body>
   <div id="splash">
     <img src="icon-192.png" alt="">
-    <b>DKP Staf</b>
+    <b>Mee Ngar KPI</b>
     <div class="spin" id="spin"></div>
     <small id="msg">Memuatkan…</small>
     <button id="retry" type="button">Cuba lagi</button>
   </div>
+  <div id="push"><span><b>🔔 Hidupkan peringatan?</b>Dapat notifikasi jika ada tugasan belum diisi sebelum 5 petang.</span>
+    <button type="button" id="pushOn">Hidupkan</button><button type="button" id="pushNo" aria-label="Tutup">✕</button></div>
 
 <script>
   const splash = document.getElementById('splash'), msg = document.getElementById('msg'),
@@ -53,7 +56,7 @@
   function buka() {
     if (!/^https:\/\/script\.google\.com\/.+\/exec/.test(APP_URL)) {
       spin.style.display = 'none';
-      msg.textContent = 'Link app belum ditetapkan. Buka fail index.html dan tampal link /exec Apps Script anda.';
+      msg.textContent = 'Link app belum ditetapkan. Buka fail config.js dan tampal link /exec Apps Script anda.';
       return;
     }
     if (!navigator.onLine) {
@@ -74,6 +77,49 @@
   retry.onclick = () => { splash.classList.remove('hide'); buka(); };
   window.addEventListener('online', () => { if (!document.querySelector('iframe')) buka(); });
   buka();
+
+
+  // ---------- Notifikasi telefon (Firebase) ----------
+  const FB_SEDIA = self.FIREBASE_CONFIG && !/TAMPAL/.test(self.FIREBASE_CONFIG.apiKey) && !/TAMPAL/.test(self.VAPID_KEY || 'TAMPAL');
+  let SESI = null;
+  const pushBox = document.getElementById('push');
+  const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
+  function muatFirebase() {
+    if (window.firebase && firebase.messaging) return Promise.resolve();
+    const tambah = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+    return tambah('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js').then(() => tambah('https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js'));
+  }
+  async function daftarNotifikasi(minta) {
+    if (!FB_SEDIA || !SESI || !('Notification' in window) || !('serviceWorker' in navigator)) return;
+    if (Notification.permission === 'denied') return;
+    if (Notification.permission !== 'granted') { if (!minta) return; if (await Notification.requestPermission() !== 'granted') return; }
+    try {
+      await muatFirebase();
+      if (!firebase.apps.length) firebase.initializeApp(self.FIREBASE_CONFIG);
+      const reg = await navigator.serviceWorker.ready;
+      const tok = await firebase.messaging().getToken({ vapidKey: self.VAPID_KEY, serviceWorkerRegistration: reg });
+      if (!tok) return;
+      const kunci = 'mnkpi_fcm_' + SESI.nama;
+      if (ls.get(kunci) === tok && !minta) return;              // sudah didaftar
+      await fetch(APP_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ aksi: 'peranti', sesi: SESI.sesi, fcm: tok, ua: navigator.userAgent }) });
+      ls.set(kunci, tok);
+      if (minta) { pushBox.classList.remove('show'); alert('🔔 Peringatan dihidupkan untuk ' + SESI.nama + '.'); }
+    } catch (e) { if (minta) alert('Tidak dapat hidupkan notifikasi di telefon ini.\n' + (e && e.message || e)); }
+  }
+  // app di dalam (Apps Script) beritahu siapa log masuk
+  window.addEventListener('message', ev => {
+    const d = ev.data || {};
+    let host = ''; try { host = new URL(ev.origin).hostname; } catch (e) {}
+    if (!/(\.googleusercontent\.com|script\.google\.com)$/.test(host)) return;   // hanya dari app Apps Script
+    if (d.dkp !== 'sesi' || !d.sesi) return;
+    SESI = d;
+    if (!FB_SEDIA || !('Notification' in window)) return;
+    if (Notification.permission === 'granted') daftarNotifikasi(false);
+    else if (Notification.permission === 'default' && d.staf && ls.get('mnkpi_push_tolak') !== new Date().toISOString().slice(0, 10)) pushBox.classList.add('show');
+  });
+  document.getElementById('pushOn').onclick = () => daftarNotifikasi(true);
+  document.getElementById('pushNo').onclick = () => { pushBox.classList.remove('show'); ls.set('mnkpi_push_tolak', new Date().toISOString().slice(0, 10)); };
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
